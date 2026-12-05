@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreeCases - Бесплатный аналог RubUP</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Framer Motion (через ESM) -->
+    <script type="module">
+        import { motion, animate } from 'https://esm.sh/framer-motion@10.16.4';
+        window.framerMotion = { motion, animate };
+    </script>
+    <!-- Иконки -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { background-color: #0f111a; color: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .glass-panel { background: rgba(30, 33, 48, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.05); }
+        .neon-text { text-shadow: 0 0 10px rgba(139, 92, 246, 0.8); }
+        .rarity-COMMON { border-color: #9ca3af; box-shadow: 0 0 10px rgba(156, 163, 175, 0.2); }
+        .rarity-RARE { border-color: #3b82f6; box-shadow: 0 0 10px rgba(59, 130, 246, 0.3); }
+        .rarity-EPIC { border-color: #a855f7; box-shadow: 0 0 10px rgba(168, 85, 247, 0.4); }
+        .rarity-LEGENDARY { border-color: #eab308; box-shadow: 0 0 15px rgba(234, 179, 8, 0.5); }
+        .rarity-MYTHICAL { border-color: #ef4444; box-shadow: 0 0 20px rgba(239, 68, 68, 0.6); }
+        
+        /* Скрываем скроллбар для рулетки */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="min-h-screen pb-20">
+
+    <!-- Шапка -->
+    <header class="glass-panel sticky top-0 z-50 px-6 py-4 flex justify-between items-center shadow-lg">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-purple-600 rounded-xl flex items-center justify-center neon-text font-bold text-xl">FC</div>
+            <h1 class="text-2xl font-bold tracking-wider neon-text">FREE<span class="text-purple-500">CASES</span></h1>
+        </div>
+        <div class="flex items-center gap-4">
+            <div class="flex items-center gap-2 bg-gray-800 px-4 py-2 rounded-full border border-gray-700">
+                <i data-lucide="coins" class="w-5 h-5 text-yellow-400"></i>
+                <span id="user-balance" class="font-bold text-lg">0</span>
+            </div>
+            <button onclick="app.openModal('profile')" class="w-10 h-10 bg-gray-700 hover:bg-gray-600 rounded-full flex items-center justify-center transition">
+                <i data-lucide="user" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Лента дропа -->
+    <div class="w-full bg-gray-900/50 border-b border-gray-800 py-2 overflow-hidden relative">
+        <div class="flex gap-4 animate-[marquee_20s_linear_infinite] whitespace-nowrap" id="drop-feed">
+            <!-- Заполняется JS -->
+        </div>
+    </div>
+
+    <!-- Основной контент -->
+    <main class="max-w-6xl mx-auto p-6 space-y-8" id="main-content">
+        
+        <!-- Навигация -->
+        <nav class="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
+            <button onclick="app.navigate('home')" class="nav-btn px-6 py-2 rounded-lg bg-purple-600 font-medium transition">Кейсы</button>
+            <button onclick="app.navigate('upgrade')" class="nav-btn px-6 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 font-medium transition">Апгрейд</button>
+            <button onclick="app.navigate('bonus')" class="nav-btn px-6 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 font-medium transition">Бонусы</button>
+            <button onclick="app.navigate('inventory')" class="nav-btn px-6 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 font-medium transition">Инвентарь</button>
+        </nav>
+
+        <!-- Секции (управляются через JS) -->
+        <section id="section-home" class="space-y-6"></section>
+        <section id="section-case" class="hidden space-y-6"></section>
+        <section id="section-upgrade" class="hidden space-y-6"></section>
+        <section id="section-bonus" class="hidden space-y-6"></section>
+        <section id="section-inventory" class="hidden space-y-6"></section>
+    </main>
+
+    <!-- Модалка профиля -->
+    <div id="modal-profile" class="fixed inset-0 bg-black/80 z-[100] hidden flex items-center justify-center backdrop-blur-sm">
+        <div class="glass-panel p-8 rounded-2xl max-w-sm w-full relative">
+            <button onclick="app.closeModal()" class="absolute top-4 right-4 text-gray-400 hover:text-white"><i data-lucide="x"></i></button>
+            <h2 class="text-2xl font-bold mb-6">Профиль</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="text-sm text-gray-400">Имя пользователя</label>
+                    <input type="text" id="login-name" class="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 mt-1 outline-none focus:border-purple-500" placeholder="Введите ник">
+                </div>
+                <button onclick="app.login()" class="w-full bg-purple-600 hover:bg-purple-500 py-3 rounded-lg font-bold transition">Войти / Создать</button>
+                <div class="text-xs text-gray-500 text-center mt-4">Это локальный прототип. Данные сохраняются в вашем браузере.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модалка успеха/ошибки -->
+    <div id="modal-alert" class="fixed inset-0 bg-black/80 z-[100] hidden flex items-center justify-center backdrop-blur-sm">
+        <div class="glass-panel p-6 rounded-2xl max-w-xs w-full text-center relative">
+            <div id="alert-icon" class="mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-4"></div>
+            <h2 id="alert-title" class="text-xl font-bold mb-2"></h2>
+            <p id="alert-desc" class="text-gray-400 text-sm mb-6"></p>
+            <button onclick="app.closeAlert()" class="w-full bg-gray-800 hover:bg-gray-700 py-2 rounded-lg font-medium transition">ОК</button>
+        </div>
+    </div>
+
+    <!-- Скрипт приложения -->
+    <script>
+        // --- ИНИЦИАЛИЗАЦИЯ LUCIDE ИКОНОК ---
+        lucide.createIcons();
+
+        // --- БАЗА ДАННЫХ И SVG ---
+        const DB = {
+            items: {
+                'teddy': { name: 'Teddy Bear', rarity: 'COMMON', price: 10, svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="40" fill="#ffb8b8"/><circle cx="25" cy="25" r="15" fill="#ffb8b8"/><circle cx="75" cy="25" r="15" fill="#ffb8b8"/><circle cx="50" cy="50" r="25" fill="#fff"/><circle cx="40" cy="45" r="5" fill="#333"/><circle cx="60" cy="45" r="5" fill="#333"/><path d="M45 60 Q50 65 55 60" stroke="#333" stroke-width="3" fill="none"/></svg>` },
+                'star': { name: 'Golden Star', rarity: 'COMMON', price: 15, svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,10 61,35 90,35 66,55 75,80 50,65 25,80 34,55 10,35 39,35" fill="#FFD700"/></svg>` },
+                'heart': { name: 'Heart', rarity: 'COMMON', price: 12, svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 85 C20 60 10 40 20 25 C30 10 50 20 50 35 C50 20 70 10 80 25 C90 40 80 60 50 85 Z" fill="#FF0000"/></svg>` },
+                'gift': { name: 'Gift Box', rarity: 'RARE', price: 50, svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="20" y="40" width="60" height="50" fill="#4169E1"/><rect x="15" y="25" width="70" height="15" fill="#1E90FF"/><line x1="50" y1="25" x2="50" y2="90" stroke="#FFD700" stroke-width="6"/><path d="M50 25 Q30 5 20 20 Q40 25 50 25" fill="#FFD700"/><path d="M50 25 Q70 5 80 20 Q60 25 50 25" fill="#FFD700"/></svg>` },
+                'rocket': { name: 'Stellar Rocket', rarity: 'RARE', price: 75, svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 10 Q70 40 70 70 L30 70 Q30 40 50 10" fill="#FFF"/><circle cx="50" cy="40" r="8" fill="#00BFFF"/><path d="M30 70 L20 85 L40 80 Z" fill="#FF4500"/><path d="M70 70 L80 85 L60 80 Z" fill="#FF4500"/><path d="M40 70 L50 95 L60 70 Z" fill="#FFA500"/></svg>` },
+                'crown': { name: 'Crown', rarity: 'EPIC', price: 250, svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M15 75 L15 35 L35 50 L50 20 L65 50 L85 35 L85 75 Z" fill="#FFD700"/><rect x="15" y="75" width="70" height="10" fill="#B8860B"/><circle cx="50" cy="35" r="5" fill="#FF0000"/></svg>` },
+                'diamond': { name: 'Diamond', rarity: 'EPIC', price: 400, svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,10 90,40 50,90 10,40" fill="#00FFFF"/><polygon points="50,10 90,40 50,50 10,40" fill="#E0FFFF"/><line x1="10" y1="40" x2="90" y2="40" stroke="#FFF" stroke-width="2"/></svg>` },
+                'ring': { name: 'Diamond Ring', rarity: 'LEGENDARY', price: 1000, svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="60" r="25" stroke="#FFD700" stroke-width="8" fill="none"/><polygon points="50,20 65,35 50,50 35,35" fill="#00FFFF"/></svg>` },
+                'pepe': { name: 'Plush Pepe', rarity: 'MYTHICAL', price: 5000, svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="40" fill="#00FF00"/><circle cx="35" cy="40" r="10" fill="#FFF"/><circle cx="65" cy="40" r="10" fill="#FFF"/><circle cx="35" cy="40" r="4" fill="#333"/><circle cx="65" cy="40" r="4" fill="#333"/><path d="M30 65 Q50 80 70 65" stroke="#8B0000" stroke-width="6" fill="none"/></svg>` }
+            },
+            cases: [
+                { id: 'free', name: 'Daily Free Case', price: 0, category: 'FREE', items: ['teddy', 'star', 'heart', 'gift'] },
+                { id: 'starter', name: 'Starter Case', price: 100, category: 'STARTER', items: ['star', 'heart', 'gift', 'rocket'] },
+                { id: 'premium', name: 'Premium Case', price: 500, category: 'PREMIUM', items: ['gift', 'rocket', 'crown', 'diamond'] },
+                { id: 'secret', name: 'Secret Case', price: 2000, category: 'SECRET', items: ['crown', 'diamond', 'ring', 'pepe'] }
+            ],
+            promos: { 'WELCOME2024': { amount: 500, maxUses: 100, used: 0 } }
+        };
+
+        // --- ЛОГИКА ПРИЛОЖЕНИЯ ---
+        const app = {
+            user: null,
+            currentSection: 'home',
+            currentCase: null,
+            rollInterval: null,
+
+            init() {
+                this.loadUser();
+                this.renderDropFeed();
+                this.navigate('home');
+                // Обновляем таймеры каждую секунду
+                setInterval(() => {
+                    if (this.currentSection === 'bonus') this.renderBonus();
+                }, 1000);
+            },
+
+            // --- ПОЛЬЗОВАТЕЛЬ ---
+            loadUser() {
+                const saved = localStorage.getItem('fc_user');
+                if (saved) {
+                    this.user = JSON.parse(saved);
+                } else {
+                    this.user = { name: 'Guest', balance: 1000, inventory: [], lastFaucet: 0, lastDaily: 0, history: [] };
+                    this.saveUser();
+                }
+                this.updateBalanceUI();
+            },
+            saveUser() {
+                localStorage.setItem('fc_user', JSON.stringify(this.user));
+                this.updateBalanceUI();
+            },
+            login() {
+                const name = document.getElementById('login-name').value.trim();
+                if (!name) return this.showAlert('Ошибка', 'Введите имя', 'error');
+                this.user.name = name;
+                this.saveUser();
+                this.closeModal();
+                this.showAlert('Успех', `Добро пожаловать, ${name}!`, 'success');
+            },
+            updateBalanceUI() {
+                document.getElementById('user-balance').innerText = this.user.balance;
+            },
+            navigate(section) {
+                document.querySelectorAll('.nav-btn').forEach(btn => {
+                    btn.className = btn.className.replace('bg-purple-600', 'bg-gray-800 hover:bg-gray-700');
+                });
+                const activeBtn = Array.from(document.querySelectorAll('.nav-btn')).find(b => b.innerText.toLowerCase().includes(section === 'home' ? 'кейсы' : section));
+                if (activeBtn) activeBtn.className = activeBtn.className.replace('bg-gray-800 hover:bg-gray-700', 'bg-purple-600');
+
+                document.querySelectorAll('main > section').forEach(sec => sec.classList.add('hidden'));
+                document.getElementById(`section-${section}`).classList.remove('hidden');
+                this.currentSection = section;
+
+                if (section === 'home') this.renderCases();
+                if (section === 'upgrade') this.renderUpgrade();
+                if (section === 'bonus') this.renderBonus();
+                if (section === 'inventory') this.renderInventory();
+            },
+
+            // --- UI КОМПОНЕНТЫ ---
+            renderDropFeed() {
+                const feed = document.getElementById('drop-feed');
+                const recentDrops = this.user.history.slice(-10).reverse();
+                if (recentDrops.length === 0) {
+                    feed.innerHTML = '<div class="text-gray-500 text-sm px-6">Здесь будут отображаться последние выигрыши...</div>';
+                    return;
+                }
+                feed.innerHTML = recentDrops.map(drop => `
+                    <div class="flex items-center gap-2 bg-gray-800/80 px-3 py-1 rounded-full border border-gray-700 text-sm">
+                        <span class="text-gray-400">${this.user.name}</span>
+                        <span class="text-gray-600">выбил</span>
+                        <span class="text-white font-medium">${DB.items[drop].name}</span>
+                    </div>
+                `).join('');
+            },
+
+            renderCases() {
+                const container = document.getElementById('section-home');
+                container.innerHTML = `
+                    <h2 class="text-2xl font-bold mb-4">Доступные кейсы</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        ${DB.cases.map(c => `
+                            <div class="glass-panel rounded-2xl p-6 flex flex-col items-center cursor-pointer hover:scale-105 transition duration-300 group" onclick="app.openCaseView('${c.id}')">
+                                <div class="w-32 h-32 mb-4 relative flex items-center justify-center bg-gray-900/50 rounded-full border-2 border-dashed border-gray-700 group-hover:border-purple-500 transition">
+                                    <i data-lucide="package" class="w-16 h-16 text-purple-500"></i>
+                                </div>
+                                <h3 class="font-bold text-lg text-center">${c.name}</h3>
+                                <div class="mt-2 flex items-center gap-1 text-yellow-400 font-bold">
+                                    <i data-lucide="coins" class="w-4 h-4"></i> ${c.price === 0 ? 'БЕСПЛАТНО' : c.price}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                lucide.createIcons();
+            },
+
+            openCaseView(id) {
+                this.currentCase = DB.cases.find(c => c.id === id);
+                if (this.currentCase.price === 0 && this.user.lastDaily > Date.now()) {
+                    return this.showAlert('Ждите', 'Ежедневный кейс еще не восстановился', 'error');
+                }
+                if (this.user.balance < this.currentCase.price) {
+                    return this.showAlert('Ошибка', 'Недостаточно средств', 'error');
+                }
+
+                this.navigate('case');
+                const container = document.getElementById('section-case');
+                container.innerHTML = `
+                    <div class="flex items-center gap-4 mb-8">
+                        <button onclick="app.navigate('home')" class="p-2 bg-gray-800 rounded-lg hover:bg-gray-700"><i data-lucide="arrow-left"></i></button>
+                        <h2 class="text-2xl font-bold">${this.currentCase.name}</h2>
+                    </div>
+                    
+                    <!-- Рулетка -->
+                    <div class="relative w-full h-40 bg-gray-900 rounded-xl overflow-hidden border border-gray-800 mb-8 flex items-center">
+                        <!-- Центральная линия -->
+                        <div class="absolute left-1/2 top-0 bottom-0 w-1 bg-red-500 z-10 transform -translate-x-1/2 shadow-[0_0_15px_rgba(239,68,68,0.8)]"></div>
+                        <div id="roulette-track" class="flex gap-2 absolute left-0 top-2 bottom-2 transition-none" style="transform: translateX(0);">
+                            <!-- Заполняется JS -->
+                        </div>
+                    </div>
+
+                    <div class="flex justify-center">
+                        <button id="btn-spin" onclick="app.spinCase()" class="bg-purple-600 hover:bg-purple-500 text-xl font-bold py-4 px-12 rounded-full shadow-[0_0_20px_rgba(139,92,246,0.5)] transition disabled:opacity-50">
+                            Открыть за ${this.currentCase.price}
+                        </button>
+                    </div>
+                `;
+                this.renderRouletteTrack();
+                lucide.createIcons();
+            },
+
+            renderRouletteTrack() {
+                const track = document.getElementById('roulette-track');
+                // Генерируем 50 случайных предметов для визуальной ленты
+                let html = '';
+                for (let i = 0; i < 50; i++) {
+                    const itemKey = this.currentCase.items[Math.floor(Math.random() * this.currentCase.items.length)];
+                    const item = DB.items[itemKey];
+                    html += `
+                        <div class="w-28 h-full flex-shrink-0 flex flex-col items-center justify-center bg-gray-800 rounded-lg border-t-4 rarity-${item.rarity}">
+                            <div class="w-16 h-16">${item.svg}</div>
+                            <div class="text-xs mt-1 text-gray-400">${item.name}</div>
+                        </div>
+                    `;
+                }
+                track.innerHTML = html;
+                track.style.transform = 'translateX(0)';
+                track.style.transition = 'none';
+            },
+
+            spinCase() {
+                const btn = document.getElementById('btn-spin');
+                if (btn.disabled) return;
+                
+                if (this.user.balance < this.currentCase.price) return this.showAlert('Ошибка', 'Недостаточно средств', 'error');
+                
+                btn.disabled = true;
+                this.user.balance -= this.currentCase.price;
+                if (this.currentCase.price === 0) this.user.lastDaily = Date.now() + 86400000; // 24 часа
+                this.saveUser();
+
+                // Выбираем выигрышный предмет (рандом)
+                const winItemKey = this.currentCase.items[Math.floor(Math.random() * this.currentCase.items.length)];
+                
+                // Настраиваем анимацию (выбираем элемент где-то в середине ленты)
+                const track = document.getElementById('roulette-track');
+                const targetIndex = 40; // Индекс выигрышного элемента
+                
+                // Подменяем предмет в ленте на выигрышный для честности визуала
+                const targetEl = track.children[targetIndex];
+                targetEl.innerHTML = `
+                    <div class="w-16 h-16">${DB.items[winItemKey].svg}</div>
+                    <div class="text-xs mt-1 text-gray-400">${DB.items[winItemKey].name}</div>
+                `;
+                targetEl.className = `w-28 h-full flex-shrink-0 flex flex-col items-center justify-center bg-gray-800 rounded-lg border-t-4 rarity-${DB.items[winItemKey].rarity}`;
+
+                // Центрирование: ширина экрана / 2 - (индекс * ширина + половина предмета)
+                const containerWidth = track.parentElement.clientWidth;
+                const itemWidth = 112 + 8; // w-28 (112px) + gap-2 (8px)
+                const offset = (targetIndex * itemWidth) - (containerWidth / 2) + (itemWidth / 2) + (Math.random() * 80 - 40); // +-40px случайный сдвиг
+
+                track.style.transition = 'transform 5s cubic-bezier(0.15, 0.9, 0.2, 1)';
+                track.style.transform = `translateX(-${offset}px)`;
+
+                // Завершение анимации
+                setTimeout(() => {
+                    this.user.inventory.push({ id: Date.now(), itemKey: winItemKey });
+                    this.user.history.push(winItemKey);
+                    this.saveUser();
+                    this.renderDropFeed();
+                    
+                    btn.disabled = false;
+                    this.showAlert('Вы выиграли!', `${DB.items[winItemKey].name} (${DB.items[winItemKey].rarity})`, 'success');
+                    this.renderRouletteTrack(); // Сброс рулетки
+                }, 5200);
+            },
+
+            // --- АПГРЕЙД ---
+            renderUpgrade() {
+                const container = document.getElementById('section-upgrade');
+                // Берем предметы из инвентаря (последние 10)
+                const inv = this.user.inventory.slice(-10).reverse();
+                
+                if (inv.length === 0) {
+                    container.innerHTML = `<h2 class="text-2xl font-bold mb-4">Апгрейд</h2><div class="text-gray-400">Ваш инвентарь пуст. Сначала откройте кейсы.</div>`;
+                    return;
+                }
+
+                container.innerHTML = `
+                    <h2 class="text-2xl font-bold mb-4">Апгрейд предметов</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div class="glass-panel p-6 rounded-xl">
+                            <h3 class="text-lg font-bold mb-4 text-center">Ваш предмет</h3>
+                            <select id="upg-from" class="w-full bg-gray-900 border border-gray-700 p-3 rounded-lg text-white mb-4" onchange="app.calcUpgrade()">
+                                ${inv.map(i => `<option value="${i.id}">${DB.items[i.itemKey].name} (${DB.items[i.itemKey].price} FC)</option>`).join('')}
+                            </select>
+                            <div id="upg-from-view" class="w-32 h-32 mx-auto bg-gray-800 rounded-xl flex items-center justify-center border-t-4 border-gray-600"></div>
+                        </div>
+
+                        <div class="glass-panel p-6 rounded-xl flex flex-col justify-center items-center">
+                            <h3 class="text-lg font-bold mb-4 text-center">Целевой предмет</h3>
+                            <select id="upg-to" class="w-full bg-gray-900 border border-gray-700 p-3 rounded-lg text-white mb-4" onchange="app.calcUpgrade()">
+                                ${Object.keys(DB.items).map(k => `<option value="${k}">${DB.items[k].name} (${DB.items[k].price} FC)</option>`).join('')}
+                            </select>
+                            <div id="upg-to-view" class="w-32 h-32 mx-auto bg-gray-800 rounded-xl flex items-center justify-center border-t-4 border-gray-600"></div>
+                        </div>
+                    </div>
+
+                    <div class="glass-panel p-6 rounded-xl mt-4 flex flex-col items-center">
+                        <div class="text-3xl font-bold mb-2" id="upg-chance">0%</div>
+                        <div class="text-gray-400 mb-4">Шанс успеха</div>
+                        <button onclick="app.doUpgrade()" class="bg-purple-600 hover:bg-purple-500 px-12 py-3 rounded-lg font-bold text-lg">Апгрейд</button>
+                    </div>
+                `;
+                this.calcUpgrade();
+            },
+
+            calcUpgrade() {
+                const fromId = document.getElementById('upg-from').value;
+                const toKey = document.getElementById('upg-to').value;
+                if (!fromId || !toKey) return;
+
+                const invItem = this.user.inventory.find(i => i.id == fromId);
+                const fromItem = DB.items[invItem.itemKey];
+                const toItem = DB.items[toKey];
+
+                // Шанс = (цена_отдаваемого / цена_получаемого) * 100, макс 80%, мин 1%
+                let chance = (fromItem.price / toItem.price) * 100;
+                if (chance > 80) chance = 80;
+                if (chance < 1) chance = 1;
+                
+                document.getElementById('upg-chance').innerText = chance.toFixed(1) + '%';
+                
+                // Визуал
+                document.getElementById('upg-from-view').innerHTML = fromItem.svg;
+                document.getElementById('upg-from-view').className = `w-32 h-32 mx-auto bg-gray-800 rounded-xl flex items-center justify-center border-t-4 rarity-${fromItem.rarity}`;
+                
+                document.getElementById('upg-to-view').innerHTML = toItem.svg;
+                document.getElementById('upg-to-view').className = `w-32 h-32 mx-auto bg-gray-800 rounded-xl flex items-center justify-center border-t-4 rarity-${toItem.rarity}`;
+            },
+
+            doUpgrade() {
+                const fromId = document.getElementById('upg-from').value;
+                const toKey = document.getElementById('upg-to').value;
+                if (!fromId || !toKey) return;
+
+                const invIndex = this.user.inventory.findIndex(i => i.id == fromId);
+                const invItem = this.user.inventory[invIndex];
+                const fromItem = DB.items[invItem.itemKey];
+                const toItem = DB.items[toKey];
+
+                let chance = (fromItem.price / toItem.price) * 100;
+                if (chance > 80) chance = 80;
+                if (chance < 1) chance = 1;
+
+                const isSuccess = Math.random() * 100 <= chance;
+
+                // Удаляем старый предмет
+                this.user.inventory.splice(invIndex, 1);
+
+                if (isSuccess) {
+                    this.user.inventory.push({ id: Date.now(), itemKey: toKey });
+                    this.saveUser();
+                    this.showAlert('Успех!', `Вы получили ${toItem.name}`, 'success');
+                } else {
+                    this.saveUser();
+                    this.showAlert('Провал!', `Предмет ${fromItem.name} сгорел.`, 'error');
+                }
+                
+                this.renderUpgrade();
+            },
+
+            // --- БОНУСЫ (КРАН, КЕЙС, ПРОМО) ---
+            renderBonus() {
+                const container = document.getElementById('section-bonus');
+                const now = Date.now();
+                
+                const faucetReady = !this.user.lastFaucet || this.user.lastFaucet < now;
+                const dailyReady = !this.user.lastDaily || this.user.lastDaily < now;
+
+                const formatTime = (ms) => {
+                    if (ms <= 0) return '00:00';
+                    const h = Math.floor(ms / 3600000);
+                    const m = Math.floor((ms % 3600000) / 60000);
+                    const s = Math.floor((ms % 60000) / 1000);
+                    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+                };
+
+                container.innerHTML = `
+                    <h2 class="text-2xl font-bold mb-4">Бонусы и награды</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Кран -->
+                        <div class="glass-panel p-6 rounded-xl flex flex-col items-center">
+                            <i data-lucide="droplets" class="w-12 h-12 text-blue-400 mb-4"></i>
+                            <h3 class="text-lg font-bold mb-2">Бесплатный кран</h3>
+                            <p class="text-sm text-gray-400 mb-4 text-center">Получайте от 50 до 500 FC каждый час!</p>
+                            <button onclick="app.claimFaucet()" ${!faucetReady ? 'disabled' : ''} class="w-full py-3 rounded-lg font-bold transition ${faucetReady ? 'bg-blue-600 hover:bg-blue-500' : 'bg-gray-800 text-gray-500 cursor-not-allowed'}">
+                                ${faucetReady ? 'Забрать бонус' : formatTime(this.user.lastFaucet - now)}
+                            </button>
+                        </div>
+
+                        <!-- Промокод -->
+                        <div class="glass-panel p-6 rounded-xl flex flex-col items-center">
+                            <i data-lucide="ticket" class="w-12 h-12 text-yellow-400 mb-4"></i>
+                            <h3 class="text-lg font-bold mb-2">Промокод</h3>
+                            <p class="text-sm text-gray-400 mb-4 text-center">Введите секретный код и получите монеты.</p>
+                            <div class="flex w-full gap-2">
+                                <input type="text" id="promo-input" class="bg-gray-900 border border-gray-700 rounded-lg p-3 w-full outline-none focus:border-purple-500" placeholder="Код...">
+                                <button onclick="app.applyPromo()" class="bg-yellow-600 hover:bg-yellow-500 px-4 rounded-lg font-bold">АКТИВИРОВАТЬ</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass-panel p-6 rounded-xl mt-4">
+                        <h3 class="text-lg font-bold mb-4">Ежедневный бесплатный кейс</h3>
+                        <div class="flex items-center justify-between bg-gray-900 p-4 rounded-xl border border-gray-700">
+                            <div class="flex items-center gap-4">
+                                <div class="w-16 h-16 bg-purple-900/50 rounded-lg flex items-center justify-center border border-purple-500">
+                                    <i data-lucide="gift" class="w-8 h-8 text-purple-400"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold">Daily Free Case</h4>
+                                    <p class="text-xs text-gray-400">1 раз в 24 часа</p>
+                                </div>
+                            </div>
+                            <button onclick="app.openCaseView('free')" ${!dailyReady ? 'disabled' : ''} class="px-6 py-2 rounded-lg font-bold transition ${dailyReady ? 'bg-purple-600 hover:bg-purple-500' : 'bg-gray-800 text-gray-500 cursor-not-allowed'}">
+                                ${dailyReady ? 'Открыть' : formatTime(this.user.lastDaily - now)}
+                            </button>
+                        </div>
+                    </div>
+                `;
+                lucide.createIcons();
+            },
+
+            claimFaucet() {
+                const amount = Math.floor(Math.random() * (500 - 50 + 1)) + 50;
+                this.user.balance += amount;
+                this.user.lastFaucet = Date.now() + 3600000; // 1 час
+                this.saveUser();
+                this.renderBonus();
+                this.showAlert('Успех', `Вы получили ${amount} FC!`, 'success');
+            },
+
+            applyPromo() {
+                const code = document.getElementById('promo-input').value.toUpperCase();
+                const promo = DB.promos[code];
+                if (!promo) return this.showAlert('Ошибка', 'Неверный промокод', 'error');
+                if (promo.used >= promo.maxUses) return this.showAlert('Ошибка', 'Лимит промокода исчерпан', 'error');
+                
+                // Проверяем, не вводил ли юзер уже (упрощенно)
+                if (this.user.usedPromos && this.user.usedPromos.includes(code)) {
+                    return this.showAlert('Ошибка', 'Вы уже использовали этот код', 'error');
+                }
+
+                if (!this.user.usedPromos) this.user.usedPromos = [];
+                this.user.usedPromos.push(code);
+                promo.used++;
+                this.user.balance += promo.amount;
+                this.saveUser();
+                this.renderBonus();
+                this.showAlert('Успех', `Промокод активирован! +${promo.amount} FC`, 'success');
+            },
+
+            // --- ИНВЕНТАРЬ ---
+            renderInventory() {
+                const container = document.getElementById('section-inventory');
+                if (this.user.inventory.length === 0) {
+                    container.innerHTML = `<h2 class="text-2xl font-bold mb-4">Инвентарь</h2><div class="text-gray-400">Здесь пусто. Откройте кейсы!</div>`;
+                    return;
+                }
+
+                container.innerHTML = `
+                    <h2 class="text-2xl font-bold mb-4">Ваш Инвентарь (${this.user.inventory.length})</h2>
+                    <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                        ${this.user.inventory.map(inv => {
+                            const item = DB.items[inv.itemKey];
+                            return `
+                                <div class="glass-panel p-4 rounded-xl flex flex-col items-center border-t-4 rarity-${item.rarity} relative group">
+                                    <div class="w-20 h-20 mb-2">${item.svg}</div>
+                                    <div class="text-sm font-bold text-center">${item.name}</div>
+                                    <div class="text-xs text-gray-500">${item.rarity}</div>
+                                    
+                                    <!-- Кнопка продажи при наведении -->
+                                    <div class="absolute inset-0 bg-black/80 flex items-center justify-center opacity-0 group-hover:opacity-100 transition rounded-xl">
+                                        <button onclick="app.sellItem(${inv.id})" class="bg-green-600 hover:bg-green-500 px-4 py-2 rounded-lg font-bold text-sm">Продать за ${item.price} FC</button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            },
+
+            sellItem(id) {
+                const index = this.user.inventory.findIndex(i => i.id === id);
+                if (index === -1) return;
+                const item = DB.items[this.user.inventory[index].itemKey];
+                
+                this.user.balance += item.price;
+                this.user.inventory.splice(index, 1);
+                this.saveUser();
+                this.renderInventory();
+                this.showAlert('Успех', `Вы продали ${item.name} за ${item.price} FC`, 'success');
+            },
+
+            // --- МОДАЛКИ ---
+            openModal(id) {
+                document.getElementById(`modal-${id}`).classList.remove('hidden');
+                document.getElementById('login-name').value = this.user.name;
+            },
+            closeModal() {
+                document.getElementById('modal-profile').classList.add('hidden');
+            },
+            showAlert(title, desc, type) {
+                const modal = document.getElementById('modal-alert');
+                const iconContainer = document.getElementById('alert-icon');
+                document.getElementById('alert-title').innerText = title;
+                document.getElementById('alert-desc').innerText = desc;
+                
+                if (type === 'success') {
+                    iconContainer.className = 'mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-4 bg-green-900/50 text-green-400';
+                    iconContainer.innerHTML = '<i data-lucide="check" class="w-8 h-8"></i>';
+                } else {
+                    iconContainer.className = 'mx-auto w-16 h-16 rounded-full flex items-center justify-center mb-4 bg-red-900/50 text-red-400';
+                    iconContainer.innerHTML = '<i data-lucide="x" class="w-8 h-8"></i>';
+                }
+                
+                lucide.createIcons();
+                modal.classList.remove('hidden');
+            },
+            closeAlert() {
+                document.getElementById('modal-alert').classList.add('hidden');
+            }
+        };
+
+        // Запуск
+        window.onload = () => app.init();
+    </script>
+</body>
+</html>
